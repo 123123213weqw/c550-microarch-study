@@ -1,0 +1,10 @@
+*.o
+*.so
+01_device_props
+02_cache_tlb_pchase
+02b_l1_cache_probe
+03_lds_banks
+04_valu_mma_pipeline
+05_launch_p2p_topology
+06_occupancy_vgpr_scheduler
+.DS_Store

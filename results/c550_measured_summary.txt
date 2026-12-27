@@ -1,0 +1,49 @@
+MetaX C550 Microarchitecture Measured Raw Summary (2026-12-27)
+==============================================================
+
+[PROBE 01: DEVICE PROPS]
+DEVICE_COUNT: 8
+name: MetaX C550 | major.minor: 10.2 | CUs: 104 | warpSize: 64
+clockRate: 1.600 GHz | memoryClockRate: 1.800 GHz | memoryBusWidth: 4096-bit
+theoretical_hbm_bw_gbs_ddr2x: 1843.2 GB/s
+totalGlobalMem: 68283269120 B (63.59 GiB)
+l2CacheSize: 8388608 B (8.00 MiB)
+sharedMemPerBlock / sharedMemPerCU: 65536 B (64 KB)
+regsPerBlock / regsPerCU: 131072 (512 KB/CU)
+maxThreadsPerBlock: 1024 | maxThreadsPerCU: 2048 (32 Wave64s) | maxBlocksPerCU: 32
+asyncEngineCount: 2 | concurrentKernels: 1
+
+[PROBE 02B: NON-VOLATILE L1-CACHED P-CHASE (stride=64B, random perm)]
+2..16 KB: 60.00 cyc | 20 KB: 114.76 cyc | 24..256 KB: 160-172 cyc
+512 KB: 202.94 cyc | 1024 KB: 251.04 cyc | 2048..12288 KB: 367-393 cyc
+L1 Cache Line (seq walk 64 KB): 4B=71.9 | 8B=75.9 | 16B=88.8 | 32B=116.2 | 64B=175.6 | 128B=163.1 -> 64B line
+
+[PROBE 02: VOLATILE (L1-BYPASS) P-CHASE, TLB, HBM & L2 BW]
+Volatile P-Chase (128B): 2..512 KB = 210-235 cyc | 1 MB = 318 cyc | 2..128 MB = 432-491 cyc
+TLB 64KB stride: 4..1024 pages (0.25..64 MB) = 209-234 cyc | 2048 pages (128 MB) = 260 cyc
+TLB 2MB stride:  2..32 pages (4..64 MB) = 204-228 cyc | 48..128 pages (96..256 MB) = 281-304 cyc
+HBM Copy (256MB->256MB): uint32=1408.4 | uint2=1444.2 | uint4=1408.2 | uint4_NT=1408.2 GB/s
+L2 Read Sweep: 1MB=3080 | 2MB=3264 | 4MB=3986 | 6MB=3454 | 8MB=2652 | 12MB=1668 | 16-64MB=1615-1636 GB/s
+
+[PROBE 03 & 02-6: LDS BANKS & HONEST BW]
+LDS P-Chase Latency: 60.00 cyc
+LDS Bank Stride (Wave64, 4B): st0=88 | st1=88 | st2=88 | st4=92 | st8=100 | st16=116 | st32=148 | st64=148 cyc
+Honest Un-Hoistable LDS BW: uint32=5.90 TB/s | uint2=11.80 TB/s | uint4=18.18 TB/s (109.2 B/cyc/CU @1.6GHz)
+
+[PROBE 04: VALU, SFU, MMA & OVERLAP]
+VALU FMA: ILP=1 32.12 | ILP=2 36.10 | ILP=4 44.10 | ILP=8 60.10 | ILP=12 76.02 cyc (+4.0 cyc/FMA -> 16-wide ALU)
+exp2f lat: 76.09 cyc | byte_perm lat: 32.08 cyc
+BF16 MMA: ILP=1 32.09 cyc | ILP=4 20.02 cyc/mma | Full-chip (8w/CTA): 277.3 TFLOPS
+INT8 MMA: ILP=1 32.09 cyc | ILP=4 14.03 cyc/mma | Full-chip (8w/CTA): 505.8 TOPS
+Overlap (4w/CTA): MMA=80.0 | VALU=52.0 | MMA+VALU=76.0 (100% overlap!) | LDS=44.1 | MMA+LDS=84.1 (90.8% overlap!)
+BF16 MMA Accumulator Precision: 1.0 + 2^-23 PRESERVED, 1.0 + 2^-24 LOST (Full 23-bit IEEE FP32 acc)
+
+[PROBE 06: SINGLE-CU SIMD SCALING & L2 CAMPING]
+VALU (4 FMA/iter): 1..8 waves = 180,268 cyc | 12 waves = 270,392 cyc (4 SIMDs x 2 waves hiding 44-cyc lat)
+BF16 MMA (2 MMA/iter): 1..4 waves = 196,680 cyc (341->682->1024->1365 FLOP/cyc/CU) | 8 waves = 1820 | 16 waves = 1899
+L2 Camping (104 CTAs, 64MB): 4-64KB=4049-4300 GB/s | 128KB=2961 | 256KB=1690 | 512KB=1633 | 1024KB=2541 GB/s
+
+[PROBE 05: LAUNCH, PCIE & 8x8 P2P]
+Empty Kernel Launch: Eager=4.774 us | CUDAGraph=1.712 us/node (2.79x faster)
+Pinned PCIe (128MB): H2D=49.34 GB/s | D2H=55.96 GB/s
+8x8 P2P Matrix: All-to-All peer access = 1 everywhere; uniform 54.8-55.8 GB/s unidirectional across all pairs.
