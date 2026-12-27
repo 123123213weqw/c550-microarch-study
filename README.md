@@ -1,6 +1,6 @@
 # MetaX C550 Microarchitecture Dissection & Chip Architecture Study
 
-Private engineering notebook and reproducible microbenchmark suite dissecting the **MetaX C550 (MACA / Wave64)** GPU microarchitecture from first principles via controlled hardware probes.
+Engineering notebook, visual guide, and reproducible microbenchmark suite dissecting the **MetaX C550 (MACA / Wave64)** GPU microarchitecture from first principles via controlled hardware probes.
 
 ## Executive Summary: Measured MetaX C550 Silicon Parameters
 
