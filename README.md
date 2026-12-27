@@ -37,6 +37,7 @@ Private engineering notebook and reproducible microbenchmark suite dissecting th
 
 ## Repository Contents
 
+- **[`docs/VISUAL_GUIDE_FROM_ZERO.md`](docs/VISUAL_GUIDE_FROM_ZERO.md)** *(Start here!)*: Beginner-friendly, picture-first walkthrough of **how** every GPU subsystem works and **why** physics & silicon economics force it to be built that way (with 3 architectural illustrations in `docs/figures/`).
 - [`docs/C550_MICROARCH_DEEP_DIVE.md`](docs/C550_MICROARCH_DEEP_DIVE.md): Full silicon architecture walkthrough, Mermaid block diagrams, mathematical derivations from probe outputs, and comparison vs NVIDIA Hopper/Blackwell & AMD CDNA3.
 - [`docs/INTERVIEW_QA.md`](docs/INTERVIEW_QA.md): 15 deep Chip Architecture & GPU Microarchitecture interview questions with structured answers grounded in real hardware data.
 - [`probes/`](probes/): All 7 safe, bounded MACA C++ microbenchmarks (`01` through `06` + `02b`).

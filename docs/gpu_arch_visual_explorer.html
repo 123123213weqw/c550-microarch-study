@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPU Microarchitecture Visual Explorer (MetaX C550)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .block-btn { transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease; }
+    .block-btn:hover { transform: translateY(-1px); }
+    .block-active { outline: 2px solid var(--primary); outline-offset: 2px; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-5">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[var(--border)] pb-4">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Inside a GPU: How It Works &amp; Why It Has to Be This Way</h1>
+        <p class="text-sm text-[var(--muted-foreground)] mt-1">
+          Interactive beginner-to-architect visual guide backed by real measured MetaX C550 silicon numbers. Click any block or drag any slider to build intuition.
+        </p>
+      </div>
+      <div class="flex gap-2 overflow-x-auto whitespace-nowrap pb-1">
+        <button id="tab-map" onclick="setTab('map')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">1. Clickable Chip Map</button>
+        <button id="tab-sim" onclick="setTab('sim')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">2. Bank &amp; Wave Simulator</button>
+        <button id="tab-mem" onclick="setTab('mem')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">3. Memory Hierarchy &amp; Curves</button>
+      </div>
+    </header>
+
+    <!-- TAB 1: CLICKABLE CHIP MAP -->
+    <section id="panel-map" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span class="font-semibold uppercase tracking-wider">Click any hardware block to see HOW &amp; WHY</span>
+          <span>MetaX C550 (104 CUs @ 1.6 GHz)</span>
+        </div>
+
+        <!-- Host -> CP -->
+        <div class="grid grid-cols-2 gap-2">
+          <button id="blk-cpu" onclick="selectBlock('cpu')" class="block-btn text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+            <div class="text-xs font-bold">1. Host CPU &amp; PCIe Gen5</div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">49.3 GB/s H2D · 56.0 GB/s D2H</div>
+          </button>
+          <button id="blk-cp" onclick="selectBlock('cp')" class="block-btn text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+            <div class="text-xs font-bold">2. Command Processor</div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Eager 4.77 us vs CUDAGraph 1.71 us</div>
+          </button>
+        </div>
+
+        <div class="text-center text-xs text-[var(--muted-foreground)]">▼ dispatches thread blocks (CTAs) to 104 Compute Units ▼</div>
+
+        <!-- Zoomed-in Compute Unit -->
+        <div class="rounded-xl border-2 border-[var(--primary)]/50 p-3 space-y-2.5 bg-[var(--background)]">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-[var(--primary)]">ZOOM-IN: 1 OF 104 COMPUTE UNITS (CU) — MAX 32 WAVE64s</span>
+            <span class="text-xs text-[var(--muted-foreground)]">2,048 threads/CU</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button id="blk-simd" onclick="selectBlock('simd')" class="block-btn text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+              <div class="text-xs font-bold text-[var(--chart-1)]">3. 4× SIMD + Wave64 ALUs</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">16-wide ALU · 4 cyc/Wave64 · 32 cyc lat</div>
+            </button>
+            <button id="blk-mma" onclick="selectBlock('mma')" class="block-btn text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+              <div class="text-xs font-bold text-[var(--chart-2)]">4. 4× Matrix Cores (16×16×16)</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">BF16 277 TFLOPS · INT8 506 TOPS · 100% Dual-Issue</div>
+            </button>
+          </div>
+
+          <button id="blk-rf" onclick="selectBlock('rf')" class="block-btn w-full text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+            <div class="flex justify-between items-center">
+              <span class="text-xs font-bold text-[var(--chart-3)]">5. Giant Register File (VGPR + SGPR): 512 KB / CU</span>
+              <span class="text-xs font-mono text-[var(--success)]">0 cyc switch!</span>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">8× larger than LDS! Keeps 32 Wave64s resident so waiting on HBM costs zero stall</div>
+          </button>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button id="blk-lds" onclick="selectBlock('lds')" class="block-btn text-left p-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+              <div class="text-xs font-bold text-[var(--chart-4)]">6. LDS (Shared Mem)</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">64 KB · 32 Banks · 60 cyc</div>
+            </button>
+            <button id="blk-l1" onclick="selectBlock('l1')" class="block-btn text-left p-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+              <div class="text-xs font-bold text-[var(--chart-5)]">7. Vector L1D Cache</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">16 KB · 64B line · 60 cyc</div>
+            </button>
+            <button id="blk-tlb" onclick="selectBlock('tlb')" class="block-btn text-left p-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+              <div class="text-xs font-bold text-[var(--chart-6)]">8. L1 uTLB</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">32 × 2MB = 64 MB reach</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="text-center text-xs text-[var(--muted-foreground)]">▼ On-Chip Crossbar (watch out for 256–512 KB L2 Partition Camping!) ▼</div>
+
+        <!-- L2 + HBM + MetaXLink -->
+        <button id="blk-l2" onclick="selectBlock('l2')" class="block-btn w-full text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold">9. Shared Global L2 Cache: 8.00 MiB (all 104 CUs)</span>
+            <span class="text-xs font-mono">~160 cyc · 4.3 TB/s</span>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">The meeting point where all 104 CUs synchronize coherent data</div>
+        </button>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="blk-hbm" onclick="selectBlock('hbm')" class="block-btn text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+            <div class="text-xs font-bold">10. HBM Warehouse: 63.59 GiB</div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">4096-bit · ~380 cyc · 1.64 TB/s read</div>
+          </button>
+          <button id="blk-p2p" onclick="selectBlock('p2p')" class="block-btn text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+            <div class="text-xs font-bold">11. 8-GPU MetaXLink P2P</div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">All-to-All · 55 GB/s uni/pair</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Detail Inspector -->
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 flex flex-col justify-between space-y-4">
+        <div id="inspector" class="space-y-4"></div>
+        <div class="pt-3 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+          <strong>Interview Golden Rule:</strong> Always explain a hardware block in 3 steps: <em>(1) What physical bottleneck created it? (2) What is its silicon cost/trade-off? (3) How does software exploit it?</em>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: INTERACTIVE SIMULATOR -->
+    <section id="panel-sim" class="hidden space-y-5">
+      <!-- Simulator A: 32-Bank LDS Conflict -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-bold">Simulator A: Why 32 LDS Banks Matter (Checkout-Lane Analogy)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Drag the stride slider to see how 16 parallel threads land on the 32 physical 4-byte SRAM banks (measured on C550).</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <label class="text-xs text-[var(--muted-foreground)] flex items-center gap-2">
+              Stride:
+              <select id="stride-sel" onchange="renderBanks()" class="bg-[var(--content)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--foreground)]">
+                <option value="0">0 (Broadcast — All read Bank 0)</option>
+                <option value="1" selected>1 (Contiguous — 0 conflict)</option>
+                <option value="2">2 (Every 2nd — STILL 0 conflict!)</option>
+                <option value="4">4 (2-way conflict)</option>
+                <option value="8">8 (4-way conflict)</option>
+                <option value="16">16 (8-way conflict)</option>
+                <option value="32">32 (16-way WORST JAM!)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div id="bank-stats" class="grid grid-cols-3 gap-3 text-center"></div>
+        <div id="bank-grid" class="grid grid-cols-8 sm:grid-cols-16 gap-1.5"></div>
+        <div id="bank-explain" class="text-xs text-[var(--muted-foreground)] bg-[var(--content)] p-3 rounded-lg border border-[var(--border)]"></div>
+      </div>
+
+      <!-- Simulator B: 4-SIMD Wave64 Scaling & Latency Hiding -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-bold">Simulator B: Why 1 CU Needs 4–16 Active Wave64s (Real C550 MMA Scaling)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Watch how waves fill the 4 hardware Matrix Units first (1→4 waves = linear 4×), then hide the 32-cycle pipeline latency (8→16 waves).</p>
+          </div>
+          <label class="text-xs flex items-center gap-2">
+            Waves / CU:
+            <input id="wave-slider" type="range" min="0" max="7" value="3" oninput="renderWaves()" class="accent-[var(--primary)]" />
+            <span id="wave-label" class="font-mono font-bold w-16">4 waves</span>
+          </label>
+        </div>
+        <div id="simd-boxes" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+        <div id="wave-readout" class="text-xs bg-[var(--content)] p-3 rounded-lg border border-[var(--border)]"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MEMORY HIERARCHY & MEASURED P-CHASE CURVE -->
+    <section id="panel-mem" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+        <h2 class="text-base font-bold">Real Measured C550 P-Chase Staircase (Latency vs Working Set Size)</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">Every flat plateau is a physical hardware memory level; every sudden cliff reveals its exact byte capacity!</p>
+        <div id="pchase-svg" class="w-full overflow-x-auto"></div>
+      </div>
+
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+        <h2 class="text-base font-bold">The Fundamental Law: Speed vs. Size</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">Why can't we just make one giant 64 GB Register File? Physics! Longer wires + bigger SRAM decoders = exponentially slower &amp; hotter.</p>
+        <div class="space-y-2 text-xs">
+          <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+            <div class="flex justify-between font-bold"><span>Registers (512 KB / CU)</span><span class="font-mono text-[var(--success)]">0 cyc switch · ~100 TB/s</span></div>
+            <p class="text-[var(--muted-foreground)] mt-1">Hands of each worker. Fastest on Earth, right next to ALU, but tiny total capacity.</p>
+          </div>
+          <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+            <div class="flex justify-between font-bold"><span>LDS + L1D (64 KB + 16 KB / CU)</span><span class="font-mono text-[var(--chart-1)]">60 cyc (~38 ns) · 18.2 TB/s</span></div>
+            <p class="text-[var(--muted-foreground)] mt-1">Team workbench inside one CU. Software controls LDS; hardware automatically manages L1D (64B lines).</p>
+          </div>
+          <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+            <div class="flex justify-between font-bold"><span>Shared L2 Cache (8.00 MiB chip)</span><span class="font-mono text-[var(--chart-4)]">~160 cyc (~100 ns) · 4.3 TB/s</span></div>
+            <p class="text-[var(--muted-foreground)] mt-1">Shared central depot on the die. All 104 CUs meet here to share weights &amp; sync atomics.</p>
+          </div>
+          <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+            <div class="flex justify-between font-bold"><span>HBM Memory (63.59 GiB off-die)</span><span class="font-mono text-[var(--warning)]">~382 cyc (~240 ns) · 1.64 TB/s</span></div>
+            <p class="text-[var(--muted-foreground)] mt-1">Giant warehouse stacked next to the die. Holds model weights &amp; 1M KV cache, but every trip is slow!</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const BLOCKS = {
+      cpu: {
+        title: "Host CPU & PCIe Gen5 Link",
+        analogy: "The Factory Architect sending blueprints over a highway.",
+        how: "The CPU runs Python/vLLM, prepares input tensors, copies data over PCIe Gen5 x16 (measured 49.3 GB/s H2D, 56.0 GB/s D2H), and rings a doorbell register to tell the GPU to start work.",
+        why: "CPUs excel at sequential control logic and branching (OS, Python, scheduling) while GPUs excel at massive parallel math. Keeping data on HBM avoids the ~50 GB/s PCIe bottleneck (30× slower than HBM!).",
+        c550: "Pinned H2D: 49.34 GB/s | Pinned D2H: 55.96 GB/s."
+      },
+      cp: {
+        title: "Command Processor & Hardware Queues",
+        analogy: "The Factory Foreman reading work orders and handing jobs to 104 workshops.",
+        how: "Reads command packets from host queues and dispatches Thread Blocks (CTAs) across the 104 Compute Units. In Eager mode, each kernel costs ~4.77 us of launch overhead; CUDAGraph pre-records the whole DAG into one submission (~1.71 us/node).",
+        why: "LLM decoding runs hundreds of tiny 10–30 us kernels per token. Without CUDAGraph, the CPU+Command Processor becomes slower than the GPU math!",
+        c550: "Eager empty launch: 4.774 us | CUDAGraph per-node: 1.712 us (2.79× faster)."
+      },
+      simd: {
+        title: "4× SIMD Partitions & Wave64 Vector ALUs",
+        analogy: "1 Drill Sergeant shouting ONE command to 64 soldiers marching in lockstep.",
+        how: "Instead of giving every thread its own instruction decoder (like a CPU), 64 threads form one Wave64 executing the SAME instruction. Each SIMD has a 16-wide FP32 ALU, so 64 threads execute in 4 clock beats (4 cycles/Wave64 FMA, 32-cycle pipeline latency).",
+        why: "Transistor area & power budget! Sharing 1 fetch/decode unit across 64 lanes cuts control overhead drastically so ~80% of die area goes to math units instead of branch predictors.",
+        c550: "4 SIMDs/CU · 16-wide FP32 ALU · 32 cyc FMA lat · +4.0 cyc/FMA · SFU exp2f = 76 cyc · byte_perm = 32 cyc."
+      },
+      mma: {
+        title: "4× Matrix Cores (Wave64 16×16×16 MMA)",
+        analogy: "Dedicated industrial stamping presses that crunch 4,096 multiply-adds in ONE instruction.",
+        how: "A single Wave64 instruction (`mma_16x16x16`) computes an entire 16×16 × 16×16 matrix multiply (8,192 FLOPs!) directly from registers with a full 23-bit IEEE FP32 hardware accumulator. Runs 100% in parallel (Dual-Issue) with Vector ALU FMA/Softmax!",
+        why: "AI is 95% matrix multiplication. Standard scalar/vector ALUs are 15–30× too slow and burn too much instruction-fetch energy. Dedicated Matrix Cores deliver 277 TFLOPS BF16 & 506 TOPS INT8 on the same power budget.",
+        c550: "BF16 MMA: 277.3 TFLOPS | INT8 MMA: 505.8 TOPS (1.82×) | Full 23-bit FP32 acc | 100% MMA+VALU overlap!"
+      },
+      rf: {
+        title: "Giant Register File (512 KB / CU = 131,072 × 32-bit)",
+        analogy: "Every worker has huge tool pockets so switching between 32 waiting teams takes ZERO time.",
+        how: "On a CPU, switching threads saves registers to RAM (thousands of cycles). On a GPU, ALL 32 active Wave64s keep their private variables permanently inside the 512 KB SRAM Register File (built from multi-bank 1R1W SRAM + Operand Collector). When Wave 0 waits 380 cycles for HBM, the SIMD switches to Wave 1 on the very next clock cycle!",
+        why: "HBM latency (~380 cycles) cannot be eliminated by physics. GPUs trade giant register files for ZERO-COST thread switching (Latency Hiding) instead of giant CPU out-of-order windows.",
+        c550: "512 KB / CU (128 KB / SIMD) — 8× bigger than 64 KB LDS! Max 32 Wave64s (64 regs/thr at full residency)."
+      },
+      lds: {
+        title: "LDS / Shared Memory (64 KB / CU, 32 Banks)",
+        analogy: "A super-fast team whiteboard inside 1 CU with 32 parallel checkout lanes.",
+        how: "Software-managed 64 KB SRAM shared by threads inside one Thread Block (CTA). Split into 32 physical 4-byte banks accessed in 16-lane beats (128 B/cyc/CU theoretical, 109.2 B/cyc measured). Supports zero-conflict hardware broadcast (`stride=0`), but if 16 threads hit the SAME bank (`stride=32`), they serialize (88 → 148 cycles).",
+        why: "In GEMM & FlashAttention, threads in a tile reuse the exact same K/V/weight blocks 16–64×. Loading once from slow HBM (380 cyc) into fast LDS (60 cyc, 18.2 TB/s) multiplies effective memory bandwidth by 10×!",
+        c550: "64 KB/CU · 60 cyc lat · 32 banks × 4B · Honest peak BW: 18.18 TB/s (109.2 B/cyc/CU). Use `union` LDS <= 20 KB for high occupancy!"
+      },
+      l1: {
+        title: "Vector L1D Cache (16 KB / CU, 64B Line)",
+        analogy: "A small automatic pocket cache next to each workshop — private and NOT synced with neighbors.",
+        how: "Automatically caches recent global memory loads in 64-byte chunks (60 cyc hit). Unlike a CPU's MESI coherent L1, GPU L1Ds do NOT snoop each other — and using `volatile` sets the hardware `glc` flag to bypass L1 straight to L2 (`60 → 210 cyc`).",
+        why: "Broadcasting cache-coherency messages across 104 CUs and 200,000 threads would melt the chip interconnect. GPUs stay fast by keeping L1 non-coherent and syncing explicitly at shared L2.",
+        c550: "Exact 16 KB/CU (16→20 KB cliff) · Exact 64B cache line · 60 cyc hit · `volatile` bypasses L1."
+      },
+      tlb: {
+        title: "L1 uTLB (32 Entries × 2 MB Huge Pages = 64 MB)",
+        analogy: "A 32-sticky-note address book translating virtual pointers into physical HBM addresses.",
+        how: "Every global memory pointer is a virtual address that must be translated before reading HBM. C550 caches 32 huge-page translations (each covering 2 MB → 64 MB instant reach). Jumping randomly across >64 MB triggers a +70 cycle TLB miss walk!",
+        why: "Address translation tables live in slow HBM. Without a TLB, EVERY single memory read would require 3–4 extra HBM reads just to find the address!",
+        c550: "32 entries × 2 MB = 64 MB L1 TLB reach; >64 MB adds +70 cycles. Big reason why 1M-context KV caches benefit from large block_size & compact formats!"
+      },
+      l2: {
+        title: "Shared Global L2 Cache (8.00 MiB across 104 CUs)",
+        analogy: "The shared central supply depot in the middle of the factory floor.",
+        how: "All 104 CUs connect via an on-chip crossbar to a unified 8 MiB L2 (~160 cyc hit, 4.0–4.3 TB/s aggregate read BW). Split into multiple hashed slices — watch out: power-of-2 CTA strides (256–512 KB) collide onto one slice (L2 Partition Camping: 4.30 → 1.63 TB/s!).",
+        why: "Acts as both (1) a bandwidth amplifier (2.6× faster than HBM) for weights/KV shared across CUs, and (2) the single hardware coherency point for cross-CU atomics.",
+        c550: "8.00 MiB · 4.0–4.3 TB/s read BW · ~160 cyc hit · 256–512 KB stride triggers 2.6× L2 Partition Camping."
+      },
+      hbm: {
+        title: "HBM High-Bandwidth Memory (63.59 GiB)",
+        analogy: "A massive 4,096-lane highway leading to the external warehouse.",
+        how: "3D-stacked DRAM chips sit right next to the GPU die on a silicon interposer with an ultra-wide 4,096-bit bus (vs 128-bit on a laptop!). Huge bandwidth (1,843 GB/s theoretical, 1,636 GB/s measured read), but long round-trip latency (~382 cycles).",
+        why: "Modern LLMs (744B weights + 1M KV cache) need tens of GBs, impossible to fit in on-chip SRAM. HBM trades latency for massive parallel bus width — which is why LLM decoding is Memory-Bandwidth Bound and why K8V4 / INT4 KV compression directly speeds up inference!",
+        c550: "63.59 GiB · 4096-bit @ 1.8 GHz DDR · 1,843 GB/s theo · 1,636 GB/s read (88.8%) · 1,444 GB/s copy."
+      },
+      p2p: {
+        title: "8-GPU Symmetric MetaXLink P2P Fabric",
+        analogy: "Dedicated private express tunnels connecting every GPU directly to every other GPU.",
+        how: "Every GPU has direct peer-to-peer memory access to all 7 other GPUs at a completely uniform 54.8–55.8 GB/s unidirectional (~110 GB/s bidirectional per pair). Cross-GPU signal flags require `mcDeviceMallocFinegrained` so writes aren't trapped in coarse L2 cache.",
+        why: "A 744B model doesn't fit on 1 GPU (64 GB). Tensor Parallelism (TP8) splits every layer across 8 GPUs and must AllReduce activations 90+ times per token — fast symmetric P2P keeps all 8 GPUs synchronized.",
+        c550: "8×8 All-to-All peer=1 · Uniform 54.8–55.8 GB/s uni/pair (~385 GB/s aggregate egress per GPU)."
+      }
+    };
+
+    function selectBlock(id) {
+      document.querySelectorAll('.block-btn').forEach(b => b.classList.remove('block-active'));
+      const btn = document.getElementById('blk-' + id);
+      if (btn) btn.classList.add('block-active');
+      const d = BLOCKS[id];
+      document.getElementById('inspector').innerHTML = `
+        <div class="space-y-3">
+          <div class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-[var(--primary)]/15 text-[var(--primary)]">Hardware Block Deep-Dive</div>
+          <h2 class="text-lg font-bold">${d.title}</h2>
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs">
+            <span class="font-bold text-[var(--primary)]">Mental Analogy:</span> ${d.analogy}
+          </div>
+          <div class="space-y-1 text-xs">
+            <div class="font-bold uppercase tracking-wider text-[var(--muted-foreground)]">How It Works</div>
+            <p class="leading-relaxed">${d.how}</p>
+          </div>
+          <div class="space-y-1 text-xs">
+            <div class="font-bold uppercase tracking-wider text-[var(--warning)]">Why It HAS to Be Designed This Way</div>
+            <p class="leading-relaxed">${d.why}</p>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono">
+            <div class="text-[var(--muted-foreground)] font-sans font-bold mb-1">Real Measured C550 Silicon Data:</div>
+            ${d.c550}
+          </div>
+        </div>
+      `;
+    }
+
+    const BANK_MEASURED = {
+      0: { cyc: 88, ways: "1 (HW Broadcast)", msg: "Stride = 0: All 16 threads read the EXACT same address in Bank 0. Hardware Broadcast sends 1 value to all lanes simultaneously -> ZERO conflict (88 cycles)!" },
+      1: { cyc: 88, ways: "1 (0 conflict)", msg: "Stride = 1: Threads 0..15 hit Banks 0..15 — each thread gets its own checkout lane -> ZERO conflict (88 cycles)!" },
+      2: { cyc: 88, ways: "1 (0 conflict!)", msg: "Stride = 2: Threads 0..15 hit even Banks 0, 2, 4, ..., 30. Because there are 32 physical banks and 16 threads per beat, all 16 STILL land on distinct banks -> ZERO conflict (88 cycles)!" },
+      4: { cyc: 92, ways: "2-way conflict", msg: "Stride = 4: Threads 0 & 8 both collide on Bank 0; 1 & 9 on Bank 4, etc. Every bank serves 2 threads sequentially (+4 cycles -> 92 cyc)." },
+      8: { cyc: 100, ways: "4-way conflict", msg: "Stride = 8: 4 threads pile up on each of Banks 0, 8, 16, 24 while 28 banks sit empty (+12 cycles -> 100 cyc)." },
+      16: { cyc: 116, ways: "8-way conflict", msg: "Stride = 16: 8 threads queue at Bank 0 and 8 at Bank 16 — 30 out of 32 banks wasted (+28 cycles -> 116 cyc)." },
+      32: { cyc: 148, ways: "16-way WORST JAM", msg: "Stride = 32: ALL 16 threads slam into Bank 0! 31 banks sit completely idle (+60 cycles -> 148 cyc, 1.68× slower). Fix: pad row stride by +8 bytes (e.g. 136B) or use XOR Swizzle!" }
+    };
+
+    function renderBanks() {
+      const st = parseInt(document.getElementById('stride-sel').value, 10);
+      const counts = new Array(32).fill(0);
+      for (let t = 0; t < 16; t++) {
+        const b = (t * st) % 32;
+        counts[b]++;
+      }
+      const info = BANK_MEASURED[st];
+      const maxHit = st === 0 ? 1 : Math.max(...counts);
+      document.getElementById('bank-stats').innerHTML = `
+        <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">Measured C550 Latency</div>
+          <div class="text-base font-mono font-bold ${info.cyc > 88 ? 'text-[var(--error)]' : 'text-[var(--success)]'}">${info.cyc} cyc</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">Conflict Degree</div>
+          <div class="text-base font-mono font-bold">${info.ways}</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">Active Banks Used</div>
+          <div class="text-base font-mono font-bold">${counts.filter(c => c > 0).length} / 32</div>
+        </div>
+      `;
+      let html = '';
+      for (let b = 0; b < 32; b++) {
+        const c = counts[b];
+        let bg = 'bg-[var(--content)] text-[var(--muted-foreground)]';
+        if (c > 0 && (st === 0 || c === 1)) bg = 'bg-[var(--success)]/20 border-[var(--success)] text-[var(--foreground)] font-bold';
+        else if (c >= 2 && c <= 4) bg = 'bg-[var(--warning)]/25 border-[var(--warning)] text-[var(--foreground)] font-bold';
+        else if (c > 4) bg = 'bg-[var(--error)]/25 border-[var(--error)] text-[var(--foreground)] font-bold';
+        html += `<div class="rounded border border-[var(--border)] p-1.5 text-center text-xs ${bg}">
+          <div class="text-[10px] opacity-75">B${b}</div>
+          <div class="font-mono">${c === 0 ? '·' : (st === 0 ? 'BC' : c + '×')}</div>
+        </div>`;
+      }
+      document.getElementById('bank-grid').innerHTML = html;
+      document.getElementById('bank-explain').textContent = info.msg;
+    }
+
+    const WAVE_DATA = [
+      { w: 1, flp: 341.2, note: "Only 1 of 4 Matrix Units active — 75% of the CU's Matrix hardware is completely idle!" },
+      { w: 2, flp: 682.4, note: "2 of 4 Matrix Units active — exact 2.00× linear scaling!" },
+      { w: 3, flp: 1023.6, note: "3 of 4 Matrix Units active — exact 3.00× linear scaling!" },
+      { w: 4, flp: 1364.8, note: "All 4 Matrix Units active (exact 4.00×!) — each unit still has idle pipeline gaps waiting on 32-cycle MMA latency." },
+      { w: 6, flp: 1364.9, note: "Unbalanced (2 waves on SIMDs 0–1, 1 wave on SIMDs 2–3) -> tail latency bottleneck!" },
+      { w: 8, flp: 1819.9, note: "2 waves per Matrix Unit! Waves interleave to hide the 32-cycle MMA latency -> jumps +33% to 1,820 FLOP/cyc/CU!" },
+      { w: 12, flp: 1820.1, note: "3 waves per Matrix Unit — Matrix pipes are nearly saturated." },
+      { w: 16, flp: 1899.3, note: "4 waves per Matrix Unit — peak CU throughput (1,899 FLOP/cyc/CU -> ~277 TFLOPS chip-wide BF16 MMA)!" }
+    ];
+
+    function renderWaves() {
+      const idx = parseInt(document.getElementById('wave-slider').value, 10);
+      const d = WAVE_DATA[idx];
+      document.getElementById('wave-label').textContent = `${d.w} wave${d.w > 1 ? 's' : ''}`;
+      let boxes = '';
+      for (let s = 0; s < 4; s++) {
+        const assigned = Math.floor(d.w / 4) + (s < (d.w % 4) ? 1 : 0);
+        const pills = Array.from({ length: assigned }, (_, k) =>
+          `<span class="inline-block px-1.5 py-0.5 rounded text-xs font-mono bg-[var(--primary)] text-[var(--primary-foreground)]">W${s + k * 4}</span>`
+        ).join(' ');
+        boxes += `<div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--content)] space-y-2">
+          <div class="flex justify-between text-xs font-bold">
+            <span>SIMD / Matrix ${s}</span>
+            <span class="${assigned === 0 ? 'text-[var(--error)]' : 'text-[var(--success)]'}">${assigned === 0 ? 'IDLE' : assigned + 'W'}</span>
+          </div>
+          <div class="min-h-[28px] flex flex-wrap gap-1">${pills || '<span class="text-xs text-[var(--muted-foreground)]">Empty</span>'}</div>
+        </div>`;
+      }
+      document.getElementById('simd-boxes').innerHTML = boxes;
+      const pct = Math.min(100, (d.flp / 1899.3) * 100);
+      document.getElementById('wave-readout').innerHTML = `
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+          <span class="font-bold">Measured C550 BF16 MMA Throughput: <span class="font-mono text-[var(--primary)]">${d.flp.toFixed(1)} FLOP/cyc/CU</span> (${pct.toFixed(0)}% of peak)</span>
+        </div>
+        <div class="w-full h-2.5 rounded-full bg-[var(--background)] overflow-hidden mb-2">
+          <div class="h-full bg-[var(--primary)]" style="width:${pct.toFixed(1)}%"></div>
+        </div>
+        <div class="text-[var(--muted-foreground)]">${d.note}</div>
+      `;
+    }
+
+    function renderPChase() {
+      const pts = [
+        { kb: "2K", c: 60 }, { kb: "4K", c: 60 }, { kb: "8K", c: 60 }, { kb: "16K", c: 60 },
+        { kb: "20K", c: 115 }, { kb: "32K", c: 168 }, { kb: "64K", c: 160 }, { kb: "256K", c: 160 },
+        { kb: "512K", c: 203 }, { kb: "1M", c: 251 }, { kb: "2M", c: 367 }, { kb: "4M", c: 382 }, { kb: "12M", c: 393 }
+      ];
+      const W = 560, H = 250, padL = 44, padR = 16, padT = 20, padB = 38;
+      const maxC = 420;
+      const xs = (i) => padL + (i / (pts.length - 1)) * (W - padL - padR);
+      const ys = (c) => padT + (1 - c / maxC) * (H - padT - padB);
+      const poly = pts.map((p, i) => `${xs(i).toFixed(1)},${ys(p.c).toFixed(1)}`).join(' ');
+      let grid = '';
+      for (const v of [0, 100, 200, 300, 400]) {
+        const y = ys(v).toFixed(1);
+        grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="3,3" />`;
+        grid += `<text x="${padL - 6}" y="${parseFloat(y) + 4}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">${v}</text>`;
+      }
+      let dots = '';
+      pts.forEach((p, i) => {
+        const x = xs(i), y = ys(p.c);
+        dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="var(--primary)" />`;
+        if (i % 2 === 0 || p.kb === "16K" || p.kb === "20K") {
+          dots += `<text x="${x.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">${p.kb}</text>`;
+        }
+      });
+      document.getElementById('pchase-svg').innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full min-w-[420px] h-auto">
+          ${grid}
+          <rect x="${xs(0)}" y="${padT}" width="${xs(3) - xs(0)}" height="${H - padT - padB}" fill="var(--success)" opacity="0.08" />
+          <text x="${(xs(0)+xs(3))/2}" y="${padT + 16}" text-anchor="middle" font-size="12" font-weight="bold" fill="var(--success)">16 KB L1D (60 cyc)</text>
+          <rect x="${xs(5)}" y="${padT}" width="${xs(7) - xs(5)}" height="${H - padT - padB}" fill="var(--chart-1)" opacity="0.08" />
+          <text x="${(xs(5)+xs(7))/2}" y="${padT + 16}" text-anchor="middle" font-size="12" font-weight="bold" fill="var(--chart-1)">L2 Hit (~160 cyc)</text>
+          <rect x="${xs(10)}" y="${padT}" width="${xs(12) - xs(10)}" height="${H - padT - padB}" fill="var(--warning)" opacity="0.08" />
+          <text x="${(xs(10)+xs(12))/2}" y="${padT + 16}" text-anchor="middle" font-size="12" font-weight="bold" fill="var(--warning)">HBM (~382 cyc)</text>
+          <polyline fill="none" stroke="var(--primary)" stroke-width="2.5" points="${poly}" />
+          ${dots}
+          <text x="14" y="${H/2}" transform="rotate(-90 14 ${H/2})" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">Cycles / Load</text>
+        </svg>
+      `;
+    }
+
+    function setTab(t) {
+      ['map', 'sim', 'mem'].forEach(k => {
+        document.getElementById('panel-' + k).classList.toggle('hidden', k !== t);
+        const btn = document.getElementById('tab-' + k);
+        if (k === t) {
+          btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]";
+        } else {
+          btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]";
+        }
+      });
+    }
+
+    selectBlock('simd');
+    renderBanks();
+    renderWaves();
+    renderPChase();
+  </script>
+</body>
+</html>
